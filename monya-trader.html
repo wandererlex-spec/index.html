@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Monya Trader</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg-deep:#0a0d17;
+    --bg-deep-2:#0f1420;
+    --panel:rgba(255,255,255,0.055);
+    --panel-border:rgba(255,255,255,0.10);
+    --panel-strong:rgba(255,255,255,0.09);
+    --mint:#5EFCE8;
+    --pink:#FF6FD8;
+    --gold:#FFD166;
+    --violet:#8B5CF6;
+    --danger:#FF6B6B;
+    --text:#F5F7FF;
+    --text-dim:#9AA3C0;
+    --text-faint:#5C6488;
+    --radius-lg:26px;
+    --radius-md:18px;
+    --radius-sm:12px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(139,92,246,0.25), transparent 45%),
+      radial-gradient(circle at 85% 15%, rgba(94,252,232,0.14), transparent 40%),
+      radial-gradient(circle at 50% 100%, rgba(255,111,216,0.10), transparent 50%),
+      linear-gradient(180deg, var(--bg-deep), var(--bg-deep-2));
+    color:var(--text);
+    min-height:100%;
+    overflow-x:hidden;
+  }
+  @font-face{
+    font-family:'Baloo2Fallback';
+    src:local('Arial Rounded MT Bold');
+  }
+  .display{font-family:'Baloo 2','Baloo2Fallback',system-ui,sans-serif; font-weight:800;}
+  .mono{font-family:'JetBrains Mono','SFMono-Regular',Menlo,monospace;}
+
+  #app{max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; position:relative; padding-bottom:86px;}
+
+  /* ---------- glass panel base ---------- */
+  .glass{
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-radius:var(--radius-md);
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+  }
+  .glass-strong{
+    background:var(--panel-strong);
+    border:1px solid rgba(255,255,255,0.14);
+    border-radius:var(--radius-lg);
+    backdrop-filter:blur(22px);
+    -webkit-backdrop-filter:blur(22px);
+  }
+
+  /* ---------- top bar ---------- */
+  #topbar{
+    position:sticky; top:0; z-index:40;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px 10px;
+    background:linear-gradient(180deg, rgba(10,13,23,0.95), rgba(10,13,23,0.55) 80%, transparent);
+  }
+  .currency-pill{
+    display:flex; align-items:center; gap:6px;
+    padding:6px 10px 6px 8px;
+    border-radius:999px;
+    font-size:13px; font-weight:600;
+    white-space:nowrap;
+  }
+  .currency-row{display:flex; gap:6px;}
+  .lvl-badge{
+    display:flex; align-items:center; gap:8px;
+    padding:5px 12px 5px 5px; border-radius:999px;
+  }
+  .lvl-circle{
+    width:30px; height:30px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:conic-gradient(var(--mint) calc(var(--pct,30)*1%), rgba(255,255,255,0.12) 0);
+    font-size:11px; font-weight:800;
+  }
+  .lvl-circle span{
+    width:24px; height:24px; border-radius:50%; background:var(--bg-deep-2);
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* ---------- screens ---------- */
+  .screen{display:none; padding:6px 16px 20px; animation:fadeIn .25s ease;}
+  .screen.active{display:block;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  h1,h2,h3{margin:0;}
+  .section-title{
+    font-size:13px; text-transform:uppercase; letter-spacing:0.14em;
+    color:var(--text-dim); font-weight:700; margin:22px 0 10px 4px;
+  }
+  .section-title:first-child{margin-top:6px;}
+
+  /* ---------- pet stage ---------- */
+  #pet-stage{
+    position:relative; margin-top:6px; padding:18px 16px 22px;
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    overflow:hidden;
+  }
+  #pet-stage::before{
+    content:''; position:absolute; inset:0;
+    background:radial-gradient(circle at 50% 30%, rgba(94,252,232,0.16), transparent 60%);
+    pointer-events:none;
+  }
+  .pet-name-tag{font-size:22px; font-weight:800; letter-spacing:0.01em;}
+  .pet-mood-tag{font-size:12px; color:var(--text-dim); margin-top:-4px;}
+  #monya-svg-wrap{width:190px; height:190px; cursor:pointer; user-select:none; touch-action:manipulation;}
+  #monya-svg-wrap svg{width:100%; height:100%; filter:drop-shadow(0 10px 22px rgba(0,0,0,0.45));}
+  .floaty{animation:floaty 3.2s ease-in-out infinite;}
+  @keyframes floaty{0%,100%{transform:translateY(0);} 50%{transform:translateY(-8px);}}
+  .heart-pop{
+    position:absolute; pointer-events:none; font-size:20px;
+    animation:heartPop 900ms ease-out forwards;
+  }
+  @keyframes heartPop{
+    0%{opacity:0; transform:translate(-50%,-50%) scale(0.4);}
+    20%{opacity:1;}
+    100%{opacity:0; transform:translate(-50%,-140%) scale(1.15);}
+  }
+
+  /* stat rings */
+  .stats-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; margin-top:8px;}
+  .stat-chip{padding:9px 8px; text-align:center;}
+  .stat-chip .stat-emoji{font-size:16px;}
+  .stat-bar-track{height:6px; border-radius:6px; background:rgba(255,255,255,0.10); margin-top:6px; overflow:hidden;}
+  .stat-bar-fill{height:100%; border-radius:6px; transition:width .4s ease;}
+  .stat-val{font-size:10px; color:var(--text-dim); margin-top:4px; font-weight:600;}
+
+  /* action buttons */
+  .action-row{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:16px;}
+  .action-btn{
+    display:flex; flex-direction:column; align-items:center; gap:5px;
+    padding:10px 4px; border-radius:16px; border:1px solid var(--panel-border);
+    background:var(--panel); color:var(--text); font-size:10px; font-weight:700;
+    cursor:pointer; transition:transform .15s ease, background .15s ease;
+  }
+  .action-btn:active{transform:scale(0.92); background:rgba(255,255,255,0.14);}
+  .action-btn .ic{font-size:20px;}
+
+  /* ---------- generic cards ---------- */
+  .card{padding:14px 16px; margin-bottom:10px;}
+  .card-row{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .card-title{font-weight:700; font-size:14.5px;}
+  .card-sub{font-size:12px; color:var(--text-dim); margin-top:2px;}
+  .btn{
+    border:none; border-radius:12px; padding:9px 16px; font-weight:700; font-size:13px;
+    cursor:pointer; color:#0a0d17; transition:transform .12s ease, opacity .12s ease;
+  }
+  .btn:active{transform:scale(0.95);}
+  .btn-primary{background:linear-gradient(135deg,var(--mint),#39d5c4);}
+  .btn-pink{background:linear-gradient(135deg,var(--pink),#e05fc0);}
+  .btn-gold{background:linear-gradient(135deg,var(--gold),#f0a83b);}
+  .btn-violet{background:linear-gradient(135deg,var(--violet),#6d3ff0); color:#fff;}
+  .btn-ghost{background:rgba(255,255,255,0.08); color:var(--text); border:1px solid var(--panel-border);}
+  .btn-disabled{background:rgba(255,255,255,0.06); color:var(--text-faint); cursor:not-allowed;}
+  .btn-sm{padding:7px 12px; font-size:11.5px; border-radius:10px;}
+
+  .pill-tag{
+    font-size:10px; font-weight:800; padding:3px 8px; border-radius:999px;
+    background:rgba(94,252,232,0.14); color:var(--mint); letter-spacing:0.04em;
+  }
+  .pill-tag.locked{background:rgba(255,255,255,0.08); color:var(--text-faint);}
+  .pill-tag.done{background:rgba(94,252,232,0.18); color:var(--mint);}
+  .pill-tag.new{background:rgba(255,111,216,0.16); color:var(--pink);}
+
+  /* grid galleries: wardrobe / house / achievements */
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+  .item-tile{
+    padding:12px 8px 10px; text-align:center; position:relative; cursor:pointer;
+    border:1px solid var(--panel-border); transition:border-color .15s ease, transform .12s ease;
+  }
+  .item-tile:active{transform:scale(0.95);}
+  .item-tile.equipped{border-color:var(--mint); box-shadow:0 0 0 1px var(--mint) inset;}
+  .item-tile.locked{opacity:0.45;}
+  .item-emoji{font-size:26px; display:block; margin-bottom:6px;}
+  .item-name{font-size:11px; font-weight:700;}
+  .item-price{font-size:10px; color:var(--gold); margin-top:3px; font-weight:700;}
+  .item-badge{
+    position:absolute; top:5px; right:5px; font-size:8px; font-weight:800;
+    background:var(--mint); color:#062; padding:2px 5px; border-radius:6px;
+  }
+
+  .tab-strip{display:flex; gap:8px; overflow-x:auto; padding:2px 0 12px; scrollbar-width:none;}
+  .tab-strip::-webkit-scrollbar{display:none;}
+  .tab-chip{
+    flex:0 0 auto; padding:7px 14px; border-radius:999px; font-size:12.5px; font-weight:700;
+    background:var(--panel); border:1px solid var(--panel-border); color:var(--text-dim); cursor:pointer;
+  }
+  .tab-chip.active{background:linear-gradient(135deg,var(--mint),#39d5c4); color:#062; border-color:transparent;}
+
+  /* house grid room */
+  #house-room{
+    position:relative; width:100%; aspect-ratio:4/3; border-radius:20px;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.03) 0 60%, rgba(255,255,255,0.06) 60% 100%),
+      linear-gradient(135deg, rgba(139,92,246,0.14), rgba(94,252,232,0.08));
+    border:1px solid var(--panel-border); overflow:hidden; display:grid;
+    grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(4,1fr);
+  }
+  .house-cell{display:flex; align-items:center; justify-content:center; font-size:22px; border:1px dashed rgba(255,255,255,0.05);}
+  .house-cell.filled{border-style:solid; border-color:rgba(255,255,255,0.08); background:rgba(255,255,255,0.03);}
+  .house-cell.selected{outline:2px solid var(--mint); outline-offset:-2px; border-radius:6px;}
+
+  /* progress bars */
+  .progress-track{height:10px; border-radius:999px; background:rgba(255,255,255,0.08); overflow:hidden; margin-top:8px;}
+  .progress-fill{height:100%; border-radius:999px; background:linear-gradient(90deg,var(--mint),var(--pink));}
+
+  /* good deeds */
+  .deed-icon{
+    width:42px; height:42px; border-radius:14px; display:flex; align-items:center; justify-content:center;
+    font-size:20px; background:rgba(255,255,255,0.08); flex:0 0 auto;
+  }
+  .deed-row{display:flex; align-items:center; gap:12px;}
+  .deed-info{flex:1;}
+  .deed-rewards{font-size:11px; color:var(--gold); margin-top:3px;}
+
+  /* achievements */
+  .ach-card{padding:12px; display:flex; gap:10px; align-items:center;}
+  .ach-emoji{font-size:24px; width:38px; text-align:center; flex:0 0 auto;}
+  .ach-locked{opacity:0.4;}
+  .ach-name{font-size:13px; font-weight:700;}
+  .ach-desc{font-size:11px; color:var(--text-dim);}
+
+  /* minigames */
+  #game-canvas-wrap{position:relative; width:100%; aspect-ratio:3/4; border-radius:20px; overflow:hidden; border:1px solid var(--panel-border); background:linear-gradient(180deg,#111830,#0b0f1e);}
+  #nutcatch-canvas{width:100%; height:100%; display:block; touch-action:none;}
+  .game-hud{position:absolute; top:10px; left:10px; right:10px; display:flex; justify-content:space-between; font-size:13px; font-weight:800; z-index:5;}
+  .game-overlay{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    background:rgba(6,8,16,0.72); text-align:center; padding:20px;
+  }
+  .memory-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:14px;}
+  .memory-card{
+    aspect-ratio:1; border-radius:12px; display:flex; align-items:center; justify-content:center;
+    background:rgba(255,255,255,0.08); font-size:22px; cursor:pointer; border:1px solid var(--panel-border);
+    transition:transform .25s ease, background .2s ease;
+  }
+  .memory-card.flipped{background:rgba(94,252,232,0.16); transform:rotateY(0);}
+  .memory-card.matched{background:rgba(94,252,232,0.10); opacity:0.55;}
+
+  /* toast */
+  #toast-stack{position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; gap:8px; width:calc(100% - 32px); max-width:448px; pointer-events:none;}
+  .toast{padding:12px 16px; border-radius:14px; font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px; animation:toastIn .3s ease, toastOut .3s ease 2.4s forwards;}
+  @keyframes toastIn{from{opacity:0; transform:translateY(-14px);} to{opacity:1; transform:translateY(0);}}
+  @keyframes toastOut{to{opacity:0; transform:translateY(-14px);}}
+
+  /* bottom nav */
+  #bottomnav{
+    position:fixed; bottom:0; left:0; right:0; z-index:50;
+    max-width:480px; margin:0 auto;
+    display:flex; justify-content:space-around; align-items:center;
+    padding:9px 6px calc(9px + env(safe-area-inset-bottom));
+    background:rgba(10,13,23,0.85); backdrop-filter:blur(20px);
+    border-top:1px solid var(--panel-border);
+  }
+  .nav-btn{
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    background:none; border:none; color:var(--text-faint); font-size:9.5px; font-weight:700;
+    cursor:pointer; padding:4px 8px; border-radius:12px; transition:color .15s ease;
+  }
+  .nav-btn .nav-ic{font-size:19px; filter:grayscale(1); opacity:0.6; transition:.15s ease;}
+  .nav-btn.active{color:var(--mint);}
+  .nav-btn.active .nav-ic{filter:none; opacity:1; transform:translateY(-2px);}
+
+  /* onboarding */
+  #onboarding{
+    position:fixed; inset:0; z-index:300; display:flex; flex-direction:column;
+    background:linear-gradient(180deg, var(--bg-deep), var(--bg-deep-2));
+    padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+    overflow-y:auto;
+  }
+  .ob-step{display:none; flex:1; flex-direction:column;}
+  .ob-step.active{display:flex; animation:fadeIn .3s ease;}
+  .swatch-grid{display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-top:10px;}
+  .swatch{width:100%; aspect-ratio:1; border-radius:50%; cursor:pointer; border:3px solid transparent; transition:transform .12s ease;}
+  .swatch.sel{border-color:#fff; transform:scale(1.12);}
+  .ob-input{
+    width:100%; padding:14px 16px; border-radius:14px; border:1px solid var(--panel-border);
+    background:var(--panel); color:var(--text); font-size:15px; margin-top:10px; outline:none;
+  }
+  .ob-input:focus{border-color:var(--mint);}
+  .ob-progress{display:flex; gap:6px; margin-bottom:22px;}
+  .ob-progress span{flex:1; height:4px; border-radius:4px; background:rgba(255,255,255,0.10);}
+  .ob-progress span.on{background:var(--mint);}
+  .ob-nav{display:flex; gap:10px; margin-top:auto; padding-top:18px;}
+
+  ::-webkit-scrollbar{width:0; height:0;}
+</style>
+</head>
+<body>
+
+<div id="toast-stack"></div>
+
+<!-- ============ ONBOARDING ============ -->
+<div id="onboarding">
+  <div class="ob-progress">
+    <span id="obp0" class="on"></span><span id="obp1"></span><span id="obp2"></span><span id="obp3"></span>
+  </div>
+
+  <div class="ob-step active" id="ob-0">
+    <div style="text-align:center; margin-top:8px;">
+      <div style="font-size:56px;">🐹</div>
+      <h1 class="display" style="font-size:26px; margin-top:8px;">Welcome to Monya Trader</h1>
+      <p style="color:var(--text-dim); font-size:14px; line-height:1.5; margin-top:10px;">
+        Raise a guinea pig, build her home, and turn everyday good deeds into real help for
+        homeless animals — while stacking Nuts, Crystals, and (soon) $MONYA.
+      </p>
+    </div>
+    <div style="margin-top:24px; display:flex; flex-direction:column; gap:10px;">
+      <div class="glass card-row" style="padding:12px 14px;"><span>🏠</span><span style="flex:1; font-size:12.5px; color:var(--text-dim); margin-left:6px;">Build & decorate Monya's house</span></div>
+      <div class="glass card-row" style="padding:12px 14px;"><span>🐾</span><span style="flex:1; font-size:12.5px; color:var(--text-dim); margin-left:6px;">Complete real-world good deeds for rewards</span></div>
+      <div class="glass card-row" style="padding:12px 14px;"><span>🏗️</span><span style="flex:1; font-size:12.5px; color:var(--text-dim); margin-left:6px;">Help build Moni's World Shelter with everyone</span></div>
+    </div>
+    <div class="ob-nav"><button class="btn btn-primary" style="flex:1;" onclick="obGoto(1)">Let's create Monya →</button></div>
+  </div>
+
+  <div class="ob-step" id="ob-1">
+    <h2 class="display" style="font-size:20px;">Name your Monya</h2>
+    <p style="color:var(--text-dim); font-size:13px; margin-top:4px;">She'll wear this name proudly on the leaderboard.</p>
+    <input class="ob-input" id="ob-name-input" maxlength="16" placeholder="e.g. Nutmeg">
+    <div class="ob-nav">
+      <button class="btn btn-ghost" style="flex:1;" onclick="obGoto(0)">Back</button>
+      <button class="btn btn-primary" style="flex:2;" onclick="obNameNext()">Continue →</button>
+    </div>
+  </div>
+
+  <div class="ob-step" id="ob-2">
+    <h2 class="display" style="font-size:20px;">Coat color</h2>
+    <p style="color:var(--text-dim); font-size:13px; margin-top:4px;">20+ shades. Tap to preview live.</p>
+    <div id="monya-preview-wrap" style="display:flex; justify-content:center; margin:14px 0;">
+      <div id="monya-svg-wrap-ob" class="floaty" style="width:150px; height:150px;"></div>
+    </div>
+    <div class="swatch-grid" id="coat-swatches"></div>
+    <div class="section-title" style="margin-top:20px;">Eye color</div>
+    <div class="swatch-grid" id="eye-swatches" style="grid-template-columns:repeat(6,1fr);"></div>
+    <div class="ob-nav">
+      <button class="btn btn-ghost" style="flex:1;" onclick="obGoto(1)">Back</button>
+      <button class="btn btn-primary" style="flex:2;" onclick="obGoto(3)">Continue →</button>
+    </div>
+  </div>
+
+  <div class="ob-step" id="ob-3">
+    <h2 class="display" style="font-size:20px;">Face & finishing touches</h2>
+    <p style="color:var(--text-dim); font-size:13px; margin-top:4px;">Pick a muzzle shape and a starter accessory.</p>
+    <div style="display:flex; justify-content:center; margin:14px 0;">
+      <div id="monya-svg-wrap-ob2" class="floaty" style="width:150px; height:150px;"></div>
+    </div>
+    <div class="section-title">Muzzle shape</div>
+    <div class="tab-strip" id="muzzle-options"></div>
+    <div class="section-title">Starter accessory</div>
+    <div class="tab-strip" id="acc-options"></div>
+    <div class="ob-nav">
+      <button class="btn btn-ghost" style="flex:1;" onclick="obGoto(2)">Back</button>
+      <button class="btn btn-primary" style="flex:2;" onclick="finishOnboarding()">Meet Monya! 🎉</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app">
+
+  <div id="topbar">
+    <div class="lvl-badge glass" id="lvl-badge-el">
+      <div class="lvl-circle" id="lvl-circle" style="--pct:20;"><span id="lvl-num">1</span></div>
+      <div style="font-size:11px; font-weight:700; line-height:1.1;">Level <span id="lvl-num2">1</span><br><span style="color:var(--text-dim); font-weight:600;" id="xp-label">0/100 XP</span></div>
+    </div>
+    <div class="currency-row">
+      <div class="currency-pill glass"><span>🥜</span><span class="mono" id="nuts-val">0</span></div>
+      <div class="currency-pill glass"><span>💎</span><span class="mono" id="crystals-val">0</span></div>
+    </div>
+  </div>
+
+  <!-- HOME -->
+  <section class="screen active" id="screen-home">
+    <div id="pet-stage" class="glass-strong">
+      <div class="pet-name-tag" id="home-pet-name">Monya</div>
+      <div class="pet-mood-tag" id="home-pet-mood">Feeling great ✨</div>
+      <div id="monya-svg-wrap" class="floaty" onclick="petMonya()"></div>
+      <div class="stats-grid">
+        <div class="stat-chip glass" data-stat="health"><div class="stat-emoji">❤️</div><div class="stat-bar-track"><div class="stat-bar-fill" style="background:var(--danger);"></div></div><div class="stat-val">100%</div></div>
+        <div class="stat-chip glass" data-stat="satiety"><div class="stat-emoji">🍎</div><div class="stat-bar-track"><div class="stat-bar-fill" style="background:var(--gold);"></div></div><div class="stat-val">100%</div></div>
+        <div class="stat-chip glass" data-stat="mood"><div class="stat-emoji">😊</div><div class="stat-bar-track"><div class="stat-bar-fill" style="background:var(--pink);"></div></div><div class="stat-val">100%</div></div>
+        <div class="stat-chip glass" data-stat="energy"><div class="stat-emoji">⚡</div><div class="stat-bar-track"><div class="stat-bar-fill" style="background:var(--mint);"></div></div><div class="stat-val">100%</div></div>
+        <div class="stat-chip glass" data-stat="cleanliness"><div class="stat-emoji">🛁</div><div class="stat-bar-track"><div class="stat-bar-fill" style="background:#6fb7ff;"></div></div><div class="stat-val">100%</div></div>
+        <div class="stat-chip glass" data-stat="love"><div class="stat-emoji">💗</div><div class="stat-bar-track"><div class="stat-bar-fill" style="background:var(--violet);"></div></div><div class="stat-val">100%</div></div>
+      </div>
+      <div class="action-row">
+        <button class="action-btn" onclick="doAction('feed')"><span class="ic">🍎</span>Feed</button>
+        <button class="action-btn" onclick="doAction('play')"><span class="ic">🎾</span>Play</button>
+        <button class="action-btn" onclick="doAction('clean')"><span class="ic">🛁</span>Clean</button>
+        <button class="action-btn" onclick="doAction('sleep')"><span class="ic">💤</span>Rest</button>
+        <button class="action-btn" onclick="doAction('pet')"><span class="ic">💗</span>Pet</button>
+      </div>
+    </div>
+
+    <div class="section-title">Today's tasks</div>
+    <div class="card glass" id="daily-tasks-card"></div>
+
+    <div class="section-title">Moni's World Shelter — community build</div>
+    <div class="card glass">
+      <div class="card-row">
+        <div>
+          <div class="card-title">🏗️ Zone <span id="shelter-zone">1</span>: Feeding Station</div>
+          <div class="card-sub" id="shelter-sub">Everyone's good deeds fill this bar together.</div>
+        </div>
+        <span class="pill-tag" id="shelter-pct">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="shelter-progress" style="width:0%;"></div></div>
+      <div style="font-size:11px; color:var(--text-faint); margin-top:8px;">Reach 100% to unlock a new shelter zone for every player + an exclusive cosmetic.</div>
+    </div>
+  </section>
+
+  <!-- WARDROBE -->
+  <section class="screen" id="screen-wardrobe">
+    <h2 class="display" style="font-size:20px; margin-bottom:2px;">Wardrobe</h2>
+    <p style="color:var(--text-dim); font-size:12.5px; margin-bottom:10px;">Dress Monya up. Equipped items show live on her portrait.</p>
+    <div style="display:flex; justify-content:center; margin-bottom:14px;">
+      <div id="monya-svg-wrap-wardrobe" style="width:140px; height:140px;"></div>
+    </div>
+    <div class="tab-strip" id="wardrobe-tabs"></div>
+    <div class="grid3" id="wardrobe-grid"></div>
+  </section>
+
+  <!-- HOUSE -->
+  <section class="screen" id="screen-house">
+    <h2 class="display" style="font-size:20px; margin-bottom:2px;">Home</h2>
+    <p style="color:var(--text-dim); font-size:12.5px; margin-bottom:10px;">Buy furniture, then tap a tile to place it.</p>
+    <div id="house-room"></div>
+    <div class="section-title">Furniture shop</div>
+    <div class="tab-strip" id="house-tabs"></div>
+    <div class="grid3" id="house-grid"></div>
+  </section>
+
+  <!-- GAMES -->
+  <section class="screen" id="screen-games">
+    <h2 class="display" style="font-size:20px; margin-bottom:2px;">Mini-games</h2>
+    <p style="color:var(--text-dim); font-size:12.5px; margin-bottom:12px;">Play to earn Nuts, XP, and rare drops.</p>
+    <div class="grid3" id="games-grid"></div>
+  </section>
+
+  <!-- GOOD DEEDS -->
+  <section class="screen" id="screen-deeds">
+    <h2 class="display" style="font-size:20px; margin-bottom:2px;">Good deeds</h2>
+    <p style="color:var(--text-dim); font-size:12.5px; margin-bottom:12px;">Do something kind in real life, log it, get verified, get rewarded.</p>
+    <div id="deeds-list"></div>
+  </section>
+
+  <!-- CHARITY -->
+  <section class="screen" id="screen-charity">
+    <h2 class="display" style="font-size:20px; margin-bottom:2px;">We've already helped</h2>
+    <p style="color:var(--text-dim); font-size:12.5px; margin-bottom:12px;">A slice of Monya Trader's revenue funds real shelters. Community demo numbers below.</p>
+    <div class="grid3" style="margin-bottom:14px;">
+      <div class="card glass" style="text-align:center; padding:14px 8px;"><div style="font-size:22px;">🐾</div><div class="mono" style="font-weight:800; font-size:16px; margin-top:4px;" id="charity-fed">18,402</div><div style="font-size:10px; color:var(--text-dim);">animals fed</div></div>
+      <div class="card glass" style="text-align:center; padding:14px 8px;"><div style="font-size:22px;">💳</div><div class="mono" style="font-weight:800; font-size:16px; margin-top:4px;" id="charity-tx">6,157</div><div style="font-size:10px; color:var(--text-dim);">deeds verified</div></div>
+      <div class="card glass" style="text-align:center; padding:14px 8px;"><div style="font-size:22px;">💰</div><div class="mono" style="font-weight:800; font-size:16px; margin-top:4px;" id="charity-funds">$41.2K</div><div style="font-size:10px; color:var(--text-dim);">raised</div></div>
+    </div>
+    <div class="section-title">Good deeds map</div>
+    <div class="card glass" style="padding:0; overflow:hidden;">
+      <div style="height:150px; background:
+          repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 26px),
+          repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 26px),
+          radial-gradient(circle at 30% 40%, rgba(94,252,232,0.18), transparent 45%),
+          radial-gradient(circle at 70% 65%, rgba(255,111,216,0.16), transparent 45%);
+          position:relative;">
+        <span style="position:absolute; left:28%; top:35%; font-size:18px;">📍</span>
+        <span style="position:absolute; left:64%; top:58%; font-size:18px;">📍</span>
+        <span style="position:absolute; left:45%; top:72%; font-size:18px;">📍</span>
+        <span style="position:absolute; left:78%; top:22%; font-size:18px;">📍</span>
+      </div>
+      <div style="padding:10px 14px; font-size:11px; color:var(--text-faint);">Live pins from verified deeds near you — connects to real geolocation in production.</div>
+    </div>
+    <div class="section-title">Top helpers</div>
+    <div class="card glass" id="charity-leaderboard"></div>
+  </section>
+
+  <!-- ACHIEVEMENTS -->
+  <section class="screen" id="screen-achievements">
+    <h2 class="display" style="font-size:20px; margin-bottom:2px;">Achievements</h2>
+    <p style="color:var(--text-dim); font-size:12.5px; margin-bottom:12px;" id="ach-progress-label">0/0 unlocked</p>
+    <div id="ach-list"></div>
+  </section>
+
+  <!-- PROFILE -->
+  <section class="screen" id="screen-profile">
+    <h2 class="display" style="font-size:20px; margin-bottom:2px;">Profile & wallet</h2>
+    <div class="card glass card-row">
+      <div><div class="card-title" id="profile-name">Monya's Trader</div><div class="card-sub">Level <span id="profile-lvl">1</span> · Joined today</div></div>
+      <div style="font-size:34px;">🐹</div>
+    </div>
+    <div class="section-title">Solana wallet</div>
+    <div class="card glass">
+      <div class="card-row">
+        <div><div class="card-title">$MONYA balance</div><div class="card-sub">Locked until mainnet launch</div></div>
+        <span class="pill-tag locked">SOON</span>
+      </div>
+      <div class="mono" style="font-size:22px; font-weight:800; margin-top:10px;">0.00 MONYA</div>
+      <button class="btn btn-disabled btn-sm" style="margin-top:10px; width:100%;" disabled>🔗 Connect Solana Wallet — Coming Soon</button>
+    </div>
+    <div class="section-title">Friends</div>
+    <div class="card glass" id="friends-card"></div>
+    <div class="section-title">Rankings</div>
+    <div class="tab-strip" id="rank-tabs"></div>
+    <div class="card glass" id="rank-list"></div>
+    <div class="section-title">Season</div>
+    <div class="card glass card-row">
+      <div><div class="card-title">☀️ Sunburst Season</div><div class="card-sub">14 days left · exclusive tropical decor</div></div>
+      <span class="pill-tag new">LIVE</span>
+    </div>
+  </section>
+
+</div>
+
+<div id="bottomnav">
+  <button class="nav-btn active" data-screen="home" onclick="switchScreen('home')"><span class="nav-ic">🏠</span>Home</button>
+  <button class="nav-btn" data-screen="wardrobe" onclick="switchScreen('wardrobe')"><span class="nav-ic">👗</span>Closet</button>
+  <button class="nav-btn" data-screen="house" onclick="switchScreen('house')"><span class="nav-ic">🛋️</span>House</button>
+  <button class="nav-btn" data-screen="games" onclick="switchScreen('games')"><span class="nav-ic">🎮</span>Games</button>
+  <button class="nav-btn" data-screen="deeds" onclick="switchScreen('deeds')"><span class="nav-ic">🐾</span>Deeds</button>
+  <button class="nav-btn" data-screen="charity" onclick="switchScreen('charity')"><span class="nav-ic">❤️</span>Charity</button>
+  <button class="nav-btn" data-screen="profile" onclick="switchScreen('profile')"><span class="nav-ic">👤</span>Me</button>
+</div>
+
+<script>
+/* =========================================================================
+   MONYA TRADER — client demo build
+   Single-file Telegram Mini App prototype. All state is in-memory only
+   (per platform rules, no localStorage/sessionStorage inside this canvas).
+   In production this state is persisted via Firebase/Supabase — see
+   ARCHITECTURE.md shipped alongside this file for the real backend design.
+   ========================================================================= */
+
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
+
+/* ---------------- DATA ---------------- */
+
+const COAT_COLORS = [
+  '#F2C6A0','#E8A87C','#D98E5C','#C97B4A','#B5651D','#8B5A2B',
+  '#F5D5C8','#EBAF9A','#D98C7C','#C97064','#A85454','#7A3E3E',
+  '#F7EAD0','#EBD7A8','#D9C083','#C4A85B','#A88C3F','#7A6A2E',
+  '#E8E8E8','#C9C9C9','#A0A0A0','#6E6E6E','#3E3E3E','#1F1F1F',
+  '#F5D0E0','#E8A8CE','#D98CC0','#B56FA8','#8B5A99','#5E3E7A',
+  '#CDEAF2','#A8D8E8','#7CBCD9','#5C9CC9','#3E7CA8','#2E5A85'
+];
+const EYE_COLORS = ['#3E2723','#5D4037','#1A237E','#004D40','#4A148C','#000000','#795548','#37474F'];
+const MUZZLES = [
+  {id:'round', label:'Round', emoji:'⚪'},
+  {id:'button', label:'Button', emoji:'🔘'},
+  {id:'heart', label:'Heart', emoji:'💗'},
+];
+const START_ACCESSORIES = [
+  {id:'none', label:'None', emoji:'✖️'},
+  {id:'bow', label:'Bow', emoji:'🎀'},
+  {id:'glasses', label:'Glasses', emoji:'👓'},
+  {id:'cap', label:'Cap', emoji:'🧢'},
+];
+
+const WARDROBE_CATEGORIES = ['Tops','Headwear','Eyewear','Accessories','Special'];
+const WARDROBE_ITEMS = [
+  {id:'w_tee_mint', cat:'Tops', name:'Mint Tee', emoji:'👕', color:'#5EFCE8', price:80, slot:'top'},
+  {id:'w_hoodie_violet', cat:'Tops', name:'Violet Hoodie', emoji:'🧥', color:'#8B5CF6', price:150, slot:'top'},
+  {id:'w_trader_suit', cat:'Tops', name:'Trader Suit', emoji:'🕴️', color:'#1c1f2e', price:600, slot:'top'},
+  {id:'w_doctor', cat:'Tops', name:'Doctor Coat', emoji:'🥼', color:'#f2f2f2', price:420, slot:'top'},
+  {id:'w_firefighter', cat:'Tops', name:'Firefighter Suit', emoji:'🧑‍🚒', color:'#e04b3f', price:480, slot:'top'},
+  {id:'w_superhero', cat:'Tops', name:'Superhero Cape', emoji:'🦸', color:'#ffcf3f', price:520, slot:'top'},
+  {id:'w_space', cat:'Tops', name:'Space Suit', emoji:'🧑‍🚀', color:'#dfe6f0', price:900, slot:'top', rare:true},
+  {id:'w_bow_pink', cat:'Headwear', name:'Pink Bow', emoji:'🎀', color:'#FF6FD8', price:40, slot:'head'},
+  {id:'w_cap_gold', cat:'Headwear', name:'Gold Cap', emoji:'🧢', color:'#FFD166', price:90, slot:'head'},
+  {id:'w_crown', cat:'Headwear', name:'Tiny Crown', emoji:'👑', color:'#ffd700', price:700, slot:'head', rare:true},
+  {id:'w_wings', cat:'Headwear', name:'Halo Wings', emoji:'👼', color:'#ffffff', price:640, slot:'head', rare:true},
+  {id:'w_glasses_round', cat:'Eyewear', name:'Round Glasses', emoji:'👓', color:'#333', price:60, slot:'eyes'},
+  {id:'w_shades', cat:'Eyewear', name:'Neon Shades', emoji:'🕶️', color:'#5EFCE8', price:120, slot:'eyes'},
+  {id:'w_necklace', cat:'Accessories', name:'Nut Necklace', emoji:'📿', color:'#c98c4a', price:70, slot:'acc'},
+  {id:'w_watch', cat:'Accessories', name:'Trader Watch', emoji:'⌚', color:'#333', price:200, slot:'acc'},
+  {id:'w_backpack', cat:'Accessories', name:'Explorer Backpack', emoji:'🎒', color:'#7a5230', price:160, slot:'acc'},
+  {id:'w_wings_real', cat:'Special', name:'Fairy Wings', emoji:'🧚', color:'#FF6FD8', price:850, slot:'special', rare:true},
+];
+
+const HOUSE_CATEGORIES = ['Walls','Floor','Furniture','Kitchen','Bowls','Plants','Decor'];
+const HOUSE_ITEMS = [
+  {id:'h_wall_mint', cat:'Walls', name:'Mint Wall', emoji:'🧱', price:100},
+  {id:'h_wall_violet', cat:'Walls', name:'Violet Wall', emoji:'🧱', price:100},
+  {id:'h_floor_wood', cat:'Floor', name:'Wood Floor', emoji:'🪵', price:90},
+  {id:'h_floor_marble', cat:'Floor', name:'Marble Floor', emoji:'⬜', price:220},
+  {id:'h_bed', cat:'Furniture', name:'Cozy Bed', emoji:'🛏️', price:150},
+  {id:'h_sofa', cat:'Furniture', name:'Sofa', emoji:'🛋️', price:180},
+  {id:'h_table', cat:'Furniture', name:'Play Table', emoji:'🪑', price:120},
+  {id:'h_kitchen', cat:'Kitchen', name:'Mini Kitchen', emoji:'🍳', price:260},
+  {id:'h_fridge', cat:'Kitchen', name:'Fridge', emoji:'🧊', price:190},
+  {id:'h_bowl_food', cat:'Bowls', name:'Food Bowl', emoji:'🥣', price:40},
+  {id:'h_bowl_water', cat:'Bowls', name:'Water Bowl', emoji:'💧', price:40},
+  {id:'h_plant1', cat:'Plants', name:'Fern', emoji:'🪴', price:60},
+  {id:'h_plant2', cat:'Plants', name:'Bonsai', emoji:'🌳', price:130},
+  {id:'h_painting', cat:'Decor', name:'Painting', emoji:'🖼️', price:110},
+  {id:'h_lamp', cat:'Decor', name:'Neon Lamp', emoji:'💡', price:95},
+  {id:'h_yard', cat:'Decor', name:'Yard Patch', emoji:'🌿', price:300},
+];
+
+const DAILY_TASK_DEFS = [
+  {id:'feed', label:'Feed Monya', emoji:'🍎', xp:10, nuts:5},
+  {id:'play', label:'Play a mini-game', emoji:'🎮', xp:15, nuts:10},
+  {id:'clean', label:'Clean the house', emoji:'🧹', xp:10, nuts:5},
+  {id:'gooddeed', label:'Do a good deed', emoji:'🐾', xp:30, nuts:20},
+  {id:'minigame2', label:'Complete any mini-game', emoji:'🏆', xp:15, nuts:10},
+  {id:'invite', label:'Invite a friend', emoji:'🤝', xp:25, nuts:15},
+];
+
+const GOOD_DEEDS = [
+  {id:'d_dog', label:'Feed a stray dog', emoji:'🐶', xp:40, nuts:30, crystals:0},
+  {id:'d_cat', label:'Feed a stray cat', emoji:'🐱', xp:40, nuts:30, crystals:0},
+  {id:'d_water', label:'Leave water out (summer)', emoji:'💧', xp:25, nuts:20, crystals:0},
+  {id:'d_shelter', label:'Help a shelter', emoji:'🏥', xp:80, nuts:60, crystals:1},
+  {id:'d_buyfood', label:'Buy food for animals', emoji:'🥫', xp:35, nuts:25, crystals:0},
+  {id:'d_deliver', label:'Deliver food to a shelter', emoji:'🦴', xp:50, nuts:35, crystals:0},
+  {id:'d_donate', label:'Make a donation', emoji:'❤️', xp:100, nuts:80, crystals:2},
+];
+
+const MINIGAMES = [
+  {id:'nutcatch', name:'Nut Catch', emoji:'🥜', desc:'Catch falling nuts', ready:true},
+  {id:'memory', name:'Memory Match', emoji:'🧠', desc:'Flip & match pairs', ready:true},
+  {id:'racing', name:'Cart Racing', emoji:'🏎️', desc:'Coming soon', ready:false},
+  {id:'maze', name:'Garden Maze', emoji:'🌀', desc:'Coming soon', ready:false},
+  {id:'trading', name:'Trading Sim', emoji:'📈', desc:'Coming soon', ready:false},
+  {id:'fishing', name:'Fishing', emoji:'🎣', desc:'Coming soon', ready:false},
+  {id:'gardening', name:'Gardening', emoji:'🌱', desc:'Coming soon', ready:false},
+  {id:'treasure', name:'Treasure Hunt', emoji:'🗺️', desc:'Coming soon', ready:false},
+];
+
+const ACHIEVEMENTS = [
+  {id:'a_firstfeed', name:'First Bite', desc:'Feed Monya for the first time', emoji:'🍎', check:s=>s.counters.feed>=1},
+  {id:'a_feed100', name:'Full Belly', desc:'Feed Monya 100 times', emoji:'🍽️', check:s=>s.counters.feed>=100},
+  {id:'a_coins1000', name:'Nut Hoarder', desc:'Hold 1,000 nuts', emoji:'🪙', check:s=>s.nuts>=1000},
+  {id:'a_firstdeed', name:'Good Samaritan', desc:'Complete your first good deed', emoji:'🐾', check:s=>s.counters.deeds>=1},
+  {id:'a_deed100', name:'Guardian Angel', desc:'Complete 100 good deeds', emoji:'😇', check:s=>s.counters.deeds>=100},
+  {id:'a_firstdonate', name:'Generous Heart', desc:'Make your first donation', emoji:'❤️', check:s=>s.counters.donations>=1},
+  {id:'a_perfecthome', name:'Perfect Home', desc:'Own 10 furniture pieces', emoji:'🏠', check:s=>s.house.placed.length>=10},
+  {id:'a_legendary', name:'Legendary Monya', desc:'Reach level 10', emoji:'🌟', check:s=>s.level>=10},
+  {id:'a_firstfriend', name:'First Friend', desc:'Add a friend', emoji:'🤝', check:s=>s.friends.length>=1},
+  {id:'a_wardrobe5', name:'Fashionista', desc:'Own 5 wardrobe items', emoji:'👗', check:s=>s.wardrobe.owned.length>=5},
+  {id:'a_gamer', name:'Arcade Regular', desc:'Play mini-games 10 times', emoji:'🎮', check:s=>s.counters.games>=10},
+  {id:'a_clean50', name:'Squeaky Clean', desc:'Clean the house 50 times', emoji:'🧼', check:s=>s.counters.clean>=50},
+];
+
+/* ---------------- STATE ---------------- */
+
+const state = {
+  onboarded:false,
+  pet:{ name:'Monya', coat:COAT_COLORS[0], eye:EYE_COLORS[0], muzzle:'round', accessory:'none' },
+  stats:{ health:100, satiety:100, mood:100, energy:100, cleanliness:100, love:100 },
+  nuts:120, crystals:3, monya:0,
+  xp:0, level:1, xpToNext:100,
+  counters:{ feed:0, play:0, clean:0, deeds:0, donations:0, games:0 },
+  wardrobe:{ owned:[], equipped:{ top:null, head:null, eyes:null, acc:null, special:null } },
+  house:{ owned:[], placed:[] }, // placed: [{itemId, cellIndex}]
+  dailyDone:{},
+  deedsDone:{},
+  friends:[{name:'Lena', lvl:6},{name:'Artem',lvl:9},{name:'Kira',lvl:3}],
+  shelterProgress:34,
+  shelterZone:1,
+};
+
+let obPet = { coat: COAT_COLORS[0], eye: EYE_COLORS[0], muzzle:'round', accessory:'none' };
+
+/* ---------------- SVG MONYA RENDERER ---------------- */
+
+function monyaSVG(pet, opts){
+  opts = opts || {};
+  const equipped = opts.equipped || {};
+  const accById = id => WARDROBE_ITEMS.find(w=>w.id===id);
+
+  const eyeShape = pet.muzzle === 'heart'
+    ? `M 78 92 C 78 86 86 86 86 92 C 86 86 94 86 94 92 C 94 98 86 104 86 104 C 86 104 78 98 78 92 Z`
+    : null;
+
+  let mouth;
+  if(pet.muzzle==='round') mouth = `<circle cx="100" cy="118" r="7" fill="#00000022"/>`;
+  else if(pet.muzzle==='button') mouth = `<ellipse cx="100" cy="118" rx="6" ry="4" fill="#00000022"/>`;
+  else mouth = `<path d="M92 116 Q100 126 108 116" stroke="#00000033" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+
+  let topLayer = '';
+  const topItem = equipped.top ? accById(equipped.top) : null;
+  if(topItem){
+    topLayer = `<path d="M55 150 Q100 190 145 150 L145 175 Q100 200 55 175 Z" fill="${topItem.color}" opacity="0.92"/>`;
+  }
+  let headAccessory = '';
+  const headItem = equipped.head ? accById(equipped.head) : (pet.accessory !== 'none' ? {id:'starter', color: pet.accessory==='bow' ? '#FF6FD8' : pet.accessory==='cap' ? '#FFD166' : '#333'} : null);
+  const accType = equipped.head ? WARDROBE_ITEMS.find(w=>w.id===equipped.head).name.toLowerCase() : pet.accessory;
+
+  if(equipped.head && headItem){
+    if(accType.includes('bow')) headAccessory = bowSVG(headItem.color);
+    else if(accType.includes('crown')) headAccessory = crownSVG(headItem.color);
+    else if(accType.includes('wing')) headAccessory = wingsHeadSVG(headItem.color);
+    else headAccessory = capSVG(headItem.color);
+  } else if(!equipped.head && pet.accessory !== 'none'){
+    if(pet.accessory==='bow') headAccessory = bowSVG('#FF6FD8');
+    else if(pet.accessory==='cap') headAccessory = capSVG('#FFD166');
+    else if(pet.accessory==='glasses') headAccessory = glassesSVG('#333');
+  }
+
+  let eyesAccessory = '';
+  if(equipped.eyes){
+    const it = accById(equipped.eyes);
+    eyesAccessory = glassesSVG(it.color);
+  } else if(!equipped.head && pet.accessory==='glasses'){
+    // already added above
+  }
+
+  return `
+  <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="bodyShade" cx="35%" cy="30%" r="75%">
+        <stop offset="0%" stop-color="${lighten(pet.coat,18)}"/>
+        <stop offset="100%" stop-color="${pet.coat}"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="100" cy="150" rx="6" ry="4" fill="#00000018"/>
+    <!-- ears -->
+    <ellipse cx="62" cy="70" rx="15" ry="18" fill="${darken(pet.coat,10)}" transform="rotate(-15 62 70)"/>
+    <ellipse cx="138" cy="70" rx="15" ry="18" fill="${darken(pet.coat,10)}" transform="rotate(15 138 70)"/>
+    <ellipse cx="62" cy="70" rx="8" ry="10" fill="#ffd9d9aa" transform="rotate(-15 62 70)"/>
+    <ellipse cx="138" cy="70" rx="8" ry="10" fill="#ffd9d9aa" transform="rotate(15 138 70)"/>
+    <!-- body -->
+    <ellipse cx="100" cy="118" rx="62" ry="55" fill="url(#bodyShade)"/>
+    ${topLayer}
+    <!-- eyes -->
+    <circle cx="80" cy="105" r="9" fill="#1a1a1a"/>
+    <circle cx="120" cy="105" r="9" fill="#1a1a1a"/>
+    <circle cx="83" cy="102" r="3" fill="#fff"/>
+    <circle cx="123" cy="102" r="3" fill="#fff"/>
+    <ellipse cx="80" cy="105" rx="9" ry="9" fill="none" stroke="${pet.eye}" stroke-width="0" />
+    ${mouth}
+    <ellipse cx="66" cy="122" rx="7" ry="4" fill="#ff9f9f66"/>
+    <ellipse cx="134" cy="122" rx="7" ry="4" fill="#ff9f9f66"/>
+    ${eyesAccessory}
+    ${headAccessory}
+  </svg>`;
+}
+function bowSVG(color){ return `<g transform="translate(140,58)"><path d="M0 0 L14 -8 L14 8 Z" fill="${color}"/><path d="M0 0 L-14 -8 L-14 8 Z" fill="${color}"/><circle cx="0" cy="0" r="4" fill="${darken(color,15)}"/></g>`; }
+function capSVG(color){ return `<g><path d="M62 62 Q100 30 138 62 Q138 50 100 44 Q62 50 62 62 Z" fill="${color}"/><ellipse cx="100" cy="62" rx="40" ry="8" fill="${darken(color,10)}"/></g>`; }
+function crownSVG(color){ return `<g transform="translate(78,42)"><path d="M0 20 L6 0 L14 14 L22 0 L28 14 L36 0 L42 20 Z" fill="${color}" stroke="${darken(color,20)}" stroke-width="1"/></g>`; }
+function wingsHeadSVG(color){ return `<g><ellipse cx="70" cy="55" rx="12" ry="8" fill="${color}" opacity="0.85"/><ellipse cx="130" cy="55" rx="12" ry="8" fill="${color}" opacity="0.85"/></g>`; }
+function glassesSVG(color){ return `<g stroke="${color}" stroke-width="3" fill="none"><circle cx="80" cy="105" r="12"/><circle cx="120" cy="105" r="12"/><line x1="92" y1="105" x2="108" y2="105"/></g>`; }
+
+function lighten(hex, amt){ return shade(hex, amt); }
+function darken(hex, amt){ return shade(hex, -amt); }
+function shade(hex, percent){
+  let f = parseInt(hex.slice(1),16), t = percent<0?0:255, p = Math.abs(percent)/100;
+  let R = f>>16, G = f>>8&0x00FF, B = f&0x0000FF;
+  return "#"+(0x1000000+(Math.round((t-R)*p)+R)*0x10000+(Math.round((t-G)*p)+G)*0x100+(Math.round((t-B)*p)+B)).toString(16).slice(1);
+}
+
+function renderMonyaInto(elId, pet, equipped){
+  const el = document.getElementById(elId);
+  if(el) el.innerHTML = monyaSVG(pet, {equipped});
+}
+function renderAllMonyaViews(){
+  renderMonyaInto('monya-svg-wrap', state.pet, state.wardrobe.equipped);
+  renderMonyaInto('monya-svg-wrap-wardrobe', state.pet, state.wardrobe.equipped);
+}
+
+/* ---------------- ONBOARDING LOGIC ---------------- */
+
+function buildSwatches(containerId, colors, onPick, isSelected){
+  const c = document.getElementById(containerId);
+  c.innerHTML = colors.map((col,i)=>`<div class="swatch ${isSelected(col)?'sel':''}" style="background:${col}" onclick="pickSwatch('${containerId}', ${i})"></div>`).join('');
+  c.dataset.colors = JSON.stringify(colors);
+}
+window.pickSwatch = function(containerId, idx){
+  const colors = JSON.parse(document.getElementById(containerId).dataset.colors);
+  const col = colors[idx];
+  if(containerId==='coat-swatches') obPet.coat = col;
+  if(containerId==='eye-swatches') obPet.eye = col;
+  refreshOnboardPreview();
+};
+
+function refreshOnboardPreview(){
+  buildSwatches('coat-swatches', COAT_COLORS, null, c=>c===obPet.coat);
+  buildSwatches('eye-swatches', EYE_COLORS, null, c=>c===obPet.eye);
+  renderMonyaInto('monya-svg-wrap-ob', obPet, {});
+  renderMonyaInto('monya-svg-wrap-ob2', obPet, {});
+}
+
+function buildChipRow(containerId, options, currentKey, onPick){
+  const c = document.getElementById(containerId);
+  c.innerHTML = options.map(o=>`<div class="tab-chip ${obPet[currentKey]===o.id?'active':''}" onclick="pickChip('${containerId}','${currentKey}','${o.id}')">${o.emoji} ${o.label}</div>`).join('');
+}
+window.pickChip = function(containerId, key, val){
+  obPet[key] = val;
+  buildChipRow(containerId, containerId==='muzzle-options'?MUZZLES:START_ACCESSORIES, key, null);
+  renderMonyaInto('monya-svg-wrap-ob2', obPet, {});
+};
+
+window.obGoto = function(step){
+  document.querySelectorAll('.ob-step').forEach((el,i)=>el.classList.toggle('active', i===step));
+  document.querySelectorAll('.ob-progress span').forEach((el,i)=>el.classList.toggle('on', i<=step));
+  if(step===2 || step===1) refreshOnboardPreview();
+  if(step===3){
+    buildChipRow('muzzle-options', MUZZLES, 'muzzle');
+    buildChipRow('acc-options', START_ACCESSORIES, 'accessory');
+    renderMonyaInto('monya-svg-wrap-ob2', obPet, {});
+  }
+};
+window.obNameNext = function(){
+  const v = document.getElementById('ob-name-input').value.trim();
+  state.pet.name = v || 'Monya';
+  obGoto(2);
+};
+window.finishOnboarding = function(){
+  state.pet = { name: state.pet.name, coat: obPet.coat, eye: obPet.eye, muzzle: obPet.muzzle, accessory: obPet.accessory };
+  state.onboarded = true;
+  document.getElementById('onboarding').style.display='none';
+  initApp();
+  toast('🎉', `${state.pet.name} joined the world of Monya Trader!`);
+};
+
+/* ---------------- TOAST ---------------- */
+function toast(emoji, msg, tone){
+  const bg = tone==='gold' ? 'linear-gradient(135deg,#FFD166,#f0a83b)' :
+             tone==='violet' ? 'linear-gradient(135deg,#8B5CF6,#6d3ff0)' :
+             'linear-gradient(135deg,#5EFCE8,#39d5c4)';
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.style.background = bg;
+  el.style.color = '#0a0d17';
+  el.innerHTML = `<span style="font-size:16px;">${emoji}</span><span>${msg}</span>`;
+  document.getElementById('toast-stack').appendChild(el);
+  setTimeout(()=>el.remove(), 2800);
+}
+
+/* ---------------- NAV ---------------- */
+window.switchScreen = function(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.screen===name));
+  if(name==='wardrobe') renderWardrobe();
+  if(name==='house') renderHouse();
+  if(name==='games') renderGames();
+  if(name==='deeds') renderDeeds();
+  if(name==='achievements') renderAchievements();
+  if(name==='profile') renderProfile();
+  if(name==='charity') renderCharity();
+};
+
+/* ---------------- CURRENCY / XP ---------------- */
+function grant(nuts, xp, crystals){
+  if(nuts) state.nuts += nuts;
+  if(crystals) state.crystals += crystals;
+  if(xp) addXP(xp);
+  updateTopbar();
+}
+function addXP(amount){
+  state.xp += amount;
+  while(state.xp >= state.xpToNext){
+    state.xp -= state.xpToNext;
+    state.level += 1;
+    state.xpToNext = Math.round(state.xpToNext * 1.25);
+    toast('🌟', `Level up! Monya reached level ${state.level}`, 'violet');
+    checkAchievements();
+  }
+  updateTopbar();
+}
+function updateTopbar(){
+  document.getElementById('nuts-val').textContent = state.nuts.toLocaleString();
+  document.getElementById('crystals-val').textContent = state.crystals.toLocaleString();
+  document.getElementById('lvl-num').textContent = state.level;
+  document.getElementById('lvl-num2').textContent = state.level;
+  document.getElementById('xp-label').textContent = `${state.xp}/${state.xpToNext} XP`;
+  document.getElementById('lvl-circle').style.setProperty('--pct', Math.min(100, Math.round(state.xp/state.xpToNext*100)));
+}
+
+/* ---------------- STATS / PET ACTIONS ---------------- */
+function clamp(v){ return Math.max(0, Math.min(100, v)); }
+
+function renderStats(){
+  const bars = { health:'❤️', satiety:'🍎', mood:'😊', energy:'⚡', cleanliness:'🛁', love:'💗' };
+  Object.keys(bars).forEach(k=>{
+    const el = document.querySelector(`.stat-chip[data-stat="${k}"]`);
+    const val = Math.round(state.stats[k]);
+    el.querySelector('.stat-bar-fill').style.width = val+'%';
+    el.querySelector('.stat-val').textContent = val+'%';
+  });
+  const avg = Object.values(state.stats).reduce((a,b)=>a+b,0)/6;
+  const moodLabel = avg>80 ? 'Feeling great ✨' : avg>55 ? 'Doing okay 🙂' : avg>30 ? 'Needs attention 😟' : 'In distress 😢';
+  document.getElementById('home-pet-mood').textContent = moodLabel;
+  document.getElementById('home-pet-name').textContent = state.pet.name;
+}
+
+window.doAction = function(type){
+  const costs = { feed:0, play:0, clean:0, sleep:0, pet:0 };
+  if(type==='feed'){ state.stats.satiety = clamp(state.stats.satiety+25); state.stats.health=clamp(state.stats.health+5); state.counters.feed++; grant(0,5); markDailyIfMatches('feed'); toast('🍎','Yum! Satiety +25'); }
+  if(type==='play'){ state.stats.mood = clamp(state.stats.mood+20); state.stats.energy=clamp(state.stats.energy-10); state.counters.play++; grant(0,5); toast('🎾','Mood +20, Energy -10'); }
+  if(type==='clean'){ state.stats.cleanliness = clamp(state.stats.cleanliness+30); state.counters.clean++; grant(0,5); markDailyIfMatches('clean'); toast('🛁','Sparkling clean! +30'); }
+  if(type==='sleep'){ state.stats.energy = clamp(state.stats.energy+35); toast('💤','Energy +35'); }
+  if(type==='pet'){ state.stats.love = clamp(state.stats.love+15); spawnHeart(); toast('💗','Love +15'); }
+  renderStats();
+  checkAchievements();
+};
+window.petMonya = function(){ doAction('pet'); const wrap=document.getElementById('monya-svg-wrap'); wrap.style.transform='scale(1.08)'; setTimeout(()=>wrap.style.transform='',180); };
+
+function spawnHeart(){
+  const stage = document.getElementById('pet-stage');
+  const h = document.createElement('div');
+  h.className='heart-pop'; h.textContent='💗';
+  h.style.left='50%'; h.style.top='38%';
+  stage.appendChild(h);
+  setTimeout(()=>h.remove(), 900);
+}
+
+function decayTick(){
+  ['health','satiety','mood','energy','cleanliness','love'].forEach(k=>{
+    state.stats[k] = clamp(state.stats[k] - (0.6 + Math.random()*0.6));
+  });
+  renderStats();
+}
+setInterval(decayTick, 8000);
+
+/* ---------------- DAILY TASKS ---------------- */
+function markDailyIfMatches(id){
+  if(DAILY_TASK_DEFS.find(d=>d.id===id) && !state.dailyDone[id]){
+    completeDailyTask(id);
+  }
+}
+function completeDailyTask(id){
+  if(state.dailyDone[id]) return;
+  const def = DAILY_TASK_DEFS.find(d=>d.id===id);
+  state.dailyDone[id] = true;
+  grant(def.nuts, def.xp);
+  toast(def.emoji, `Daily task done: ${def.label} (+${def.nuts} nuts)`, 'gold');
+  renderDailyTasks();
+}
+function renderDailyTasks(){
+  const el = document.getElementById('daily-tasks-card');
+  el.innerHTML = DAILY_TASK_DEFS.map(d=>`
+    <div class="card-row" style="padding:7px 0;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-size:17px;">${d.emoji}</span>
+        <div>
+          <div style="font-size:13px; font-weight:600; ${state.dailyDone[d.id]?'text-decoration:line-through; color:var(--text-faint);':''}">${d.label}</div>
+          <div style="font-size:10.5px; color:var(--text-dim);">+${d.xp} XP · +${d.nuts} 🥜</div>
+        </div>
+      </div>
+      ${state.dailyDone[d.id]
+        ? '<span class="pill-tag done">✓ Done</span>'
+        : `<button class="btn btn-primary btn-sm" onclick="completeDailyTask('${d.id}')">Mark done</button>`}
+    </div>
+  `).join('<div style="height:1px; background:var(--panel-border); margin:2px 0;"></div>');
+}
+
+/* ---------------- SHELTER (community build) ---------------- */
+function bumpShelter(amount){
+  state.shelterProgress = Math.min(100, state.shelterProgress + amount);
+  if(state.shelterProgress>=100){
+    state.shelterProgress = 0;
+    state.shelterZone += 1;
+    toast('🏗️', `Zone ${state.shelterZone-1} complete! New shelter zone unlocked for everyone.`, 'violet');
+  }
+  renderShelter();
+}
+function renderShelter(){
+  document.getElementById('shelter-zone').textContent = state.shelterZone;
+  document.getElementById('shelter-pct').textContent = Math.round(state.shelterProgress)+'%';
+  document.getElementById('shelter-progress').style.width = state.shelterProgress+'%';
+}
+
+/* ---------------- WARDROBE ---------------- */
+let wardrobeFilter = 'Tops';
+function renderWardrobe(){
+  const tabs = document.getElementById('wardrobe-tabs');
+  tabs.innerHTML = WARDROBE_CATEGORIES.map(c=>`<div class="tab-chip ${wardrobeFilter===c?'active':''}" onclick="setWardrobeFilter('${c}')">${c}</div>`).join('');
+  const grid = document.getElementById('wardrobe-grid');
+  const items = WARDROBE_ITEMS.filter(i=>i.cat===wardrobeFilter);
+  grid.innerHTML = items.map(i=>{
+    const owned = state.wardrobe.owned.includes(i.id);
+    const equipped = state.wardrobe.equipped[i.slot] === i.id;
+    return `<div class="item-tile glass ${equipped?'equipped':''}" onclick="wardrobeClick('${i.id}')">
+      ${i.rare?'<span class="item-badge">RARE</span>':''}
+      <span class="item-emoji">${i.emoji}</span>
+      <div class="item-name">${i.name}</div>
+      <div class="item-price">${owned ? (equipped?'Equipped':'Owned') : '🥜 '+i.price}</div>
+    </div>`;
+  }).join('');
+  renderMonyaInto('monya-svg-wrap-wardrobe', state.pet, state.wardrobe.equipped);
+}
+window.setWardrobeFilter = function(c){ wardrobeFilter=c; renderWardrobe(); };
+window.wardrobeClick = function(id){
+  const item = WARDROBE_ITEMS.find(w=>w.id===id);
+  const owned = state.wardrobe.owned.includes(id);
+  if(!owned){
+    if(state.nuts < item.price){ toast('⚠️','Not enough nuts'); return; }
+    state.nuts -= item.price;
+    state.wardrobe.owned.push(id);
+    toast('🛍️', `Bought ${item.name}!`, 'gold');
+    checkAchievements();
+  } else {
+    state.wardrobe.equipped[item.slot] = (state.wardrobe.equipped[item.slot]===id) ? null : id;
+  }
+  updateTopbar();
+  renderWardrobe();
+  renderAllMonyaViews();
+};
+
+/* ---------------- HOUSE ---------------- */
+let houseFilter = 'Walls';
+let selectedFurniture = null;
+function renderHouseGrid(){
+  const room = document.getElementById('house-room');
+  room.innerHTML = '';
+  for(let i=0;i<24;i++){
+    const placed = state.house.placed.find(p=>p.cellIndex===i);
+    const cell = document.createElement('div');
+    cell.className = 'house-cell' + (placed?' filled':'');
+    cell.textContent = placed ? HOUSE_ITEMS.find(h=>h.id===placed.itemId).emoji : '';
+    cell.onclick = ()=>placeFurniture(i);
+    room.appendChild(cell);
+  }
+}
+window.placeFurniture = function(cellIndex){
+  if(!selectedFurniture){ toast('💡','Buy or pick an item below first'); return; }
+  const existing = state.house.placed.find(p=>p.cellIndex===cellIndex);
+  if(existing) state.house.placed = state.house.placed.filter(p=>p.cellIndex!==cellIndex);
+  else state.house.placed.push({itemId:selectedFurniture, cellIndex});
+  renderHouseGrid();
+  checkAchievements();
+};
+function renderHouse(){
+  const tabs = document.getElementById('house-tabs');
+  tabs.innerHTML = HOUSE_CATEGORIES.map(c=>`<div class="tab-chip ${houseFilter===c?'active':''}" onclick="setHouseFilter('${c}')">${c}</div>`).join('');
+  const grid = document.getElementById('house-grid');
+  const items = HOUSE_ITEMS.filter(i=>i.cat===houseFilter);
+  grid.innerHTML = items.map(i=>{
+    const owned = state.house.owned.includes(i.id);
+    const sel = selectedFurniture === i.id;
+    return `<div class="item-tile glass ${sel?'equipped':''}" onclick="houseItemClick('${i.id}')">
+      <span class="item-emoji">${i.emoji}</span>
+      <div class="item-name">${i.name}</div>
+      <div class="item-price">${owned ? (sel?'Selected':'Owned — tap to place') : '🥜 '+i.price}</div>
+    </div>`;
+  }).join('');
+  renderHouseGrid();
+}
+window.setHouseFilter = function(c){ houseFilter=c; renderHouse(); };
+window.houseItemClick = function(id){
+  const item = HOUSE_ITEMS.find(h=>h.id===id);
+  const owned = state.house.owned.includes(id);
+  if(!owned){
+    if(state.nuts < item.price){ toast('⚠️','Not enough nuts'); return; }
+    state.nuts -= item.price;
+    state.house.owned.push(id);
+    toast('🛍️', `Bought ${item.name}! Tap a room tile to place it.`, 'gold');
+  } else {
+    selectedFurniture = id;
+    toast('📍', `Selected ${item.name} — tap a tile to place it.`);
+  }
+  updateTopbar();
+  renderHouse();
+};
+
+/* ---------------- MINIGAMES ---------------- */
+function renderGames(){
+  const grid = document.getElementById('games-grid');
+  grid.innerHTML = MINIGAMES.map(g=>`
+    <div class="item-tile glass ${g.ready?'':'locked'}" onclick="${g.ready?`openGame('${g.id}')`:''}">
+      <span class="item-emoji">${g.emoji}</span>
+      <div class="item-name">${g.name}</div>
+      <div class="item-price" style="color:${g.ready?'var(--mint)':'var(--text-faint)'};">${g.desc}</div>
+    </div>
+  `).join('');
+}
+window.openGame = function(id){
+  if(id==='nutcatch') openNutCatch();
+  if(id==='memory') openMemoryGame();
+};
+
+/* --- Nut Catch (canvas) --- */
+function openNutCatch(){
+  const wrap = document.createElement('div');
+  wrap.id='game-modal';
+  wrap.style.cssText='position:fixed; inset:0; z-index:400; background:rgba(4,6,12,0.9); display:flex; align-items:center; justify-content:center; padding:20px;';
+  wrap.innerHTML = `
+    <div style="width:100%; max-width:420px;">
+      <div id="game-canvas-wrap">
+        <div class="game-hud"><span>🥜 <span id="nc-score">0</span></span><span id="nc-timer">30s</span></div>
+        <canvas id="nutcatch-canvas"></canvas>
+        <div class="game-overlay" id="nc-start">
+          <div style="font-size:40px;">🥜</div>
+          <h3 class="display" style="font-size:19px;">Nut Catch</h3>
+          <p style="font-size:12.5px; color:var(--text-dim); max-width:220px;">Drag to move the basket. Catch nuts, dodge rocks. 30 seconds.</p>
+          <button class="btn btn-primary" onclick="startNutCatch()">Start</button>
+        </div>
+      </div>
+      <button class="btn btn-ghost" style="width:100%; margin-top:12px;" onclick="closeGameModal()">Close</button>
+    </div>`;
+  document.body.appendChild(wrap);
+  setupNutCatchCanvas();
+}
+let ncCtx, ncCanvas, ncBasketX=0.5, ncItems=[], ncScore=0, ncRunning=false, ncTimer=30, ncRAF, ncInterval;
+function setupNutCatchCanvas(){
+  ncCanvas = document.getElementById('nutcatch-canvas');
+  const rect = ncCanvas.getBoundingClientRect();
+  ncCanvas.width = rect.width * 2; ncCanvas.height = rect.height * 2;
+  ncCtx = ncCanvas.getContext('2d');
+  ncCanvas.addEventListener('pointermove', e=>{
+    if(!ncRunning) return;
+    const r = ncCanvas.getBoundingClientRect();
+    ncBasketX = Math.max(0, Math.min(1, (e.clientX - r.left)/r.width));
+  });
+}
+window.startNutCatch = function(){
+  document.getElementById('nc-start').style.display='none';
+  ncScore=0; ncItems=[]; ncTimer=30; ncRunning=true;
+  document.getElementById('nc-score').textContent='0';
+  ncInterval = setInterval(()=>{
+    ncTimer--; document.getElementById('nc-timer').textContent=ncTimer+'s';
+    if(ncTimer<=0) endNutCatch();
+  },1000);
+  ncLoop();
+};
+function ncLoop(){
+  if(!ncRunning) return;
+  const w=ncCanvas.width, h=ncCanvas.height;
+  ncCtx.clearRect(0,0,w,h);
+  // bg
+  ncCtx.fillStyle='rgba(255,255,255,0.02)';
+  ncCtx.fillRect(0,0,w,h);
+  if(Math.random()<0.045){
+    ncItems.push({ x: Math.random(), y:-0.05, speed:0.006+Math.random()*0.006, type: Math.random()<0.78?'nut':'rock' });
+  }
+  ncItems.forEach(it=>{ it.y += it.speed; });
+  const basketY = 0.90, basketW=0.16;
+  ncItems = ncItems.filter(it=>{
+    if(it.y > basketY-0.03 && it.y < basketY+0.05 && Math.abs(it.x-ncBasketX) < basketW/2+0.03){
+      if(it.type==='nut'){ ncScore+=10; document.getElementById('nc-score').textContent=ncScore; }
+      else { ncScore=Math.max(0,ncScore-15); document.getElementById('nc-score').textContent=ncScore; flashRed(); }
+      return false;
+    }
+    return it.y < 1.08;
+  });
+  ncItems.forEach(it=>{
+    ncCtx.font = (h*0.06)+'px serif';
+    ncCtx.textAlign='center';
+    ncCtx.fillText(it.type==='nut'?'🥜':'🪨', it.x*w, it.y*h);
+  });
+  // basket
+  ncCtx.font=(h*0.09)+'px serif';
+  ncCtx.fillText('🧺', ncBasketX*w, basketY*h);
+  ncRAF = requestAnimationFrame(ncLoop);
+}
+function flashRed(){
+  const wrap=document.getElementById('game-canvas-wrap');
+  if(!wrap) return;
+  wrap.style.boxShadow='inset 0 0 40px rgba(255,80,80,0.6)';
+  setTimeout(()=>wrap.style.boxShadow='',180);
+}
+function endNutCatch(){
+  ncRunning=false; clearInterval(ncInterval); cancelAnimationFrame(ncRAF);
+  const nutsEarned = Math.round(ncScore/2);
+  state.counters.games++;
+  grant(nutsEarned, 15);
+  markDailyIfMatches('minigame2');
+  checkAchievements();
+  const wrap = document.getElementById('game-modal');
+  if(wrap) wrap.querySelector('#game-canvas-wrap').innerHTML = `
+    <div class="game-overlay">
+      <div style="font-size:40px;">🏆</div>
+      <h3 class="display" style="font-size:19px;">Score: ${ncScore}</h3>
+      <p style="font-size:12.5px; color:var(--text-dim);">+${nutsEarned} 🥜 · +15 XP</p>
+      <button class="btn btn-primary" onclick="closeGameModal()">Nice!</button>
+    </div>`;
+}
+window.closeGameModal = function(){
+  ncRunning=false; clearInterval(ncInterval); cancelAnimationFrame(ncRAF);
+  const el = document.getElementById('game-modal');
+  if(el) el.remove();
+};
+
+/* --- Memory Match --- */
+let memCards=[], memFlipped=[], memMatched=0, memLock=false;
+function openMemoryGame(){
+  const emojis = ['🥜','🐹','🏠','💎','🎀','🧢','🍎','🛁'];
+  const deck = [...emojis, ...emojis].sort(()=>Math.random()-0.5);
+  memCards = deck.map((e,i)=>({emoji:e, id:i, flipped:false, matched:false}));
+  memFlipped=[]; memMatched=0; memLock=false;
+  const wrap = document.createElement('div');
+  wrap.id='game-modal';
+  wrap.style.cssText='position:fixed; inset:0; z-index:400; background:rgba(4,6,12,0.9); display:flex; align-items:center; justify-content:center; padding:20px;';
+  wrap.innerHTML = `
+    <div style="width:100%; max-width:420px;">
+      <div class="glass-strong" style="padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <h3 class="display" style="font-size:17px;">Memory Match</h3>
+          <span style="font-size:12px; color:var(--text-dim);">Pairs: <span id="mem-pairs">0</span>/8</span>
+        </div>
+        <div class="memory-grid" id="memory-grid"></div>
+      </div>
+      <button class="btn btn-ghost" style="width:100%; margin-top:12px;" onclick="closeGameModal()">Close</button>
+    </div>`;
+  document.body.appendChild(wrap);
+  renderMemoryGrid();
+}
+function renderMemoryGrid(){
+  const grid = document.getElementById('memory-grid');
+  grid.innerHTML = memCards.map(c=>`
+    <div class="memory-card ${c.flipped?'flipped':''} ${c.matched?'matched':''}" onclick="flipMemCard(${c.id})">
+      ${(c.flipped||c.matched) ? c.emoji : '❔'}
+    </div>`).join('');
+}
+window.flipMemCard = function(id){
+  if(memLock) return;
+  const card = memCards.find(c=>c.id===id);
+  if(card.flipped || card.matched) return;
+  card.flipped = true;
+  memFlipped.push(card);
+  renderMemoryGrid();
+  if(memFlipped.length===2){
+    memLock = true;
+    setTimeout(()=>{
+      const [a,b] = memFlipped;
+      if(a.emoji===b.emoji){ a.matched=true; b.matched=true; memMatched++; document.getElementById('mem-pairs').textContent=memMatched; }
+      else { a.flipped=false; b.flipped=false; }
+      memFlipped=[]; memLock=false;
+      renderMemoryGrid();
+      if(memMatched===8) finishMemoryGame();
+    }, 650);
+  }
+};
+function finishMemoryGame(){
+  state.counters.games++;
+  grant(60, 15);
+  markDailyIfMatches('minigame2');
+  checkAchievements();
+  setTimeout(()=>{
+    const wrap = document.getElementById('game-modal');
+    if(wrap) wrap.querySelector('.glass-strong').innerHTML = `
+      <div style="text-align:center; padding:20px;">
+        <div style="font-size:40px;">🧠</div>
+        <h3 class="display" style="font-size:19px; margin-top:6px;">All matched!</h3>
+        <p style="font-size:12.5px; color:var(--text-dim); margin:6px 0 14px;">+60 🥜 · +15 XP</p>
+        <button class="btn btn-primary" onclick="closeGameModal()">Nice!</button>
+      </div>`;
+  }, 300);
+}
+
+/* ---------------- GOOD DEEDS ---------------- */
+function renderDeeds(){
+  const el = document.getElementById('deeds-list');
+  el.innerHTML = GOOD_DEEDS.map(d=>{
+    const done = state.deedsDone[d.id];
+    return `<div class="card glass">
+      <div class="deed-row">
+        <div class="deed-icon">${d.emoji}</div>
+        <div class="deed-info">
+          <div class="card-title">${d.label}</div>
+          <div class="deed-rewards">+${d.xp} XP · +${d.nuts} 🥜${d.crystals?` · +${d.crystals} 💎`:''}</div>
+        </div>
+        ${done
+          ? '<span class="pill-tag done">✓ Verified</span>'
+          : `<button class="btn btn-pink btn-sm" onclick="submitDeed('${d.id}')">📷 Log it</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+window.submitDeed = function(id){
+  const def = GOOD_DEEDS.find(d=>d.id===id);
+  toast('📤','Submitting for verification…');
+  setTimeout(()=>{
+    state.deedsDone[id] = true;
+    state.counters.deeds++;
+    if(id==='d_donate') state.counters.donations++;
+    grant(def.nuts, def.xp, def.crystals);
+    bumpShelter(def.crystals ? 12 : 6);
+    markDailyIfMatches('gooddeed');
+    toast('✅', `Verified! ${def.label} — thank you 🐾`, 'gold');
+    renderDeeds();
+    checkAchievements();
+  }, 900);
+};
+
+/* ---------------- CHARITY ---------------- */
+function renderCharity(){
+  const board = document.getElementById('charity-leaderboard');
+  const list = [{name:state.pet.name+" (you)", val: state.counters.deeds}, ...state.friends.map(f=>({name:f.name, val: Math.round(f.lvl*8+Math.random()*10)}))]
+    .sort((a,b)=>b.val-a.val);
+  board.innerHTML = list.map((p,i)=>`
+    <div class="card-row" style="padding:7px 0;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-size:12px; color:var(--text-dim); width:16px;">#${i+1}</span>
+        <span style="font-size:13px; font-weight:600;">${p.name}</span>
+      </div>
+      <span class="mono" style="font-size:12px; color:var(--gold);">${p.val} deeds</span>
+    </div>`).join('<div style="height:1px; background:var(--panel-border);"></div>');
+}
+
+/* ---------------- ACHIEVEMENTS ---------------- */
+let unlockedAch = new Set();
+function checkAchievements(){
+  ACHIEVEMENTS.forEach(a=>{
+    if(!unlockedAch.has(a.id) && a.check(state)){
+      unlockedAch.add(a.id);
+      toast('🏅', `Achievement unlocked: ${a.name}`, 'violet');
+      grant(10, 20);
+    }
+  });
+}
+function renderAchievements(){
+  document.getElementById('ach-progress-label').textContent = `${unlockedAch.size}/${ACHIEVEMENTS.length} unlocked`;
+  const el = document.getElementById('ach-list');
+  el.innerHTML = ACHIEVEMENTS.map(a=>{
+    const unlocked = unlockedAch.has(a.id);
+    return `<div class="card glass ach-card ${unlocked?'':'ach-locked'}">
+      <div class="ach-emoji">${unlocked?a.emoji:'🔒'}</div>
+      <div><div class="ach-name">${a.name}</div><div class="ach-desc">${a.desc}</div></div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------- PROFILE ---------------- */
+function renderProfile(){
+  document.getElementById('profile-name').textContent = state.pet.name + "'s Trader";
+  document.getElementById('profile-lvl').textContent = state.level;
+  document.getElementById('friends-card').innerHTML = state.friends.map(f=>`
+    <div class="card-row" style="padding:7px 0;">
+      <div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px;">🐹</span><span style="font-size:13px; font-weight:600;">${f.name}</span></div>
+      <span style="font-size:11px; color:var(--text-dim);">Lvl ${f.lvl}</span>
+      <button class="btn btn-ghost btn-sm">Visit</button>
+    </div>`).join('<div style="height:1px; background:var(--panel-border);"></div>');
+
+  const tabs = document.getElementById('rank-tabs');
+  const ranks = ['Level','Good Deeds','Wealth'];
+  if(!tabs.dataset.init){
+    tabs.innerHTML = ranks.map((r,i)=>`<div class="tab-chip ${i===0?'active':''}" onclick="setRankTab(this,'${r}')">${r}</div>`).join('');
+    tabs.dataset.init='1';
+  }
+  renderRankList('Level');
+}
+window.setRankTab = function(el, r){
+  document.querySelectorAll('#rank-tabs .tab-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderRankList(r);
+};
+function renderRankList(kind){
+  const you = { name: state.pet.name+' (you)', Level: state.level, 'Good Deeds': state.counters.deeds, Wealth: state.nuts };
+  const list = [you, ...state.friends.map(f=>({name:f.name, Level:f.lvl, 'Good Deeds':Math.round(f.lvl*6), Wealth:Math.round(f.lvl*140)}))]
+    .sort((a,b)=>b[kind]-a[kind]);
+  document.getElementById('rank-list').innerHTML = list.map((p,i)=>`
+    <div class="card-row" style="padding:7px 0;">
+      <div style="display:flex; align-items:center; gap:10px;"><span style="font-size:12px; color:var(--text-dim); width:16px;">#${i+1}</span><span style="font-size:13px; font-weight:600;">${p.name}</span></div>
+      <span class="mono" style="font-size:12px;">${p[kind]}</span>
+    </div>`).join('<div style="height:1px; background:var(--panel-border);"></div>');
+}
+
+/* ---------------- INIT ---------------- */
+function initApp(){
+  updateTopbar();
+  renderStats();
+  renderDailyTasks();
+  renderShelter();
+  renderAllMonyaViews();
+  switchScreen('home');
+}
+
+// Boot straight into onboarding step 0; wire initial swatches for later steps.
+refreshOnboardPreview();
+buildChipRow('muzzle-options', MUZZLES, 'muzzle');
+buildChipRow('acc-options', START_ACCESSORIES, 'accessory');
+</script>
+</body>
+</html>
